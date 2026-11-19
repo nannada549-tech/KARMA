@@ -5,6 +5,8 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   document.title = SITE.title;
+  document.getElementById("siteTitle").textContent = SITE.title;
+  document.getElementById("siteSub").textContent = SITE.subtitle || "";
 
   /* ───────── 작은 도우미 ───────── */
   function el(tag, cls, text) {
@@ -21,7 +23,6 @@
     if (src) {
       const img = new Image();
       img.alt = label || "";
-      img.loading = "lazy";
       img.onerror = () => img.remove();
       img.src = src;
       box.appendChild(img);
@@ -53,32 +54,31 @@
     showToast(`${name} 프롬프트를 복사했어요`);
   }
 
-  /* ───────── 캐릭터 목록 (세로) ───────── */
+  /* ───────── 캐릭터 선택창 ───────── */
   let viaClick = false; // 카드를 눌러서 연 상태인지 (닫을 때 뒤로가기로 처리)
 
-  function renderList() {
+  function renderSelect() {
     app.replaceChildren();
-    const head = el("div", "head");
-    head.append(el("h1", null, SITE.title), el("p", null, SITE.subtitle));
-    const list = el("div", "list");
-
     CHARS.forEach((c, i) => {
       const a = el("a", "card");
+      a.style.setProperty("--i", i);
       a.href = `#/${encodeURIComponent(c.id)}`;
       a.addEventListener("click", () => { viaClick = true; });
-      const info = el("div", "info");
-      info.append(
-        el("span", "no", String(i + 1).padStart(2, "0")),
-        el("span", "nm", c.name),
-        el("span", "sb", c.subtitle || ""),
-        el("span", "arrow", "STATUS →")
-      );
-      a.append(photo(c.image, c.name), info);
-      list.appendChild(a);
-    });
 
-    if (!CHARS.length) list.appendChild(el("div", "empty", "아직 등록된 캐릭터가 없어요."));
-    app.append(head, list);
+      const label = el("div", "label");
+      label.append(el("span", "nm", c.name));
+      if (c.subtitle) label.appendChild(el("span", "sb", c.subtitle));
+      label.appendChild(el("span", "go", "STATUS →"));
+
+      a.append(
+        photo(c.image, c.name),
+        el("div", "shade"),
+        el("span", "no", String(i + 1).padStart(2, "0")),
+        label
+      );
+      app.appendChild(a);
+    });
+    if (!CHARS.length) app.appendChild(el("div", "empty", "아직 등록된 캐릭터가 없어요."));
   }
 
   /* ───────── 상태창 ───────── */
@@ -148,11 +148,9 @@
     fillPanel(c);
     dialog.scrollTop = 0;
     panel.classList.add("open");
-    document.body.classList.add("modal-open");
   }
   function hidePanel() {
     panel.classList.remove("open");
-    document.body.classList.remove("modal-open");
   }
 
   function route() {
@@ -162,68 +160,68 @@
   }
 
   window.addEventListener("hashchange", route);
-  renderList();
+  renderSelect();
   route();
 
-  /* ───────── 입장 화면 ───────── */
-  const intro = document.getElementById("intro");
-  const wipe = document.getElementById("wipe");
-  const sub = document.getElementById("subtitle");
-  let entered = false;
+  /* ───────── 로딩 화면 ─────────
+     로딩 바가 주우욱 차오르고, 100%가 되면 판들이 착착착착 서요. */
+  const loader = document.getElementById("loader");
+  const fill = loader.querySelector(".fill");
+  const runner = loader.querySelector(".runner");
+  const pct = loader.querySelector(".pct");
+  const label = loader.querySelector(".label");
 
-  function finishInstantly() {
-    intro.remove();
-    wipe.remove();
-    document.body.classList.remove("locked");
+  runner.textContent = SITE.loadingIcon || "✦";
+  loader.querySelector(".quote").textContent = (SITE.introLines || []).join("\n");
+  if (SITE.introImage) loader.querySelector(".bg").style.backgroundImage = `url("${SITE.introImage}")`;
+
+  function preload(srcs) {
+    return Promise.all(
+      srcs.filter(Boolean).map(
+        (s) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = s; })
+      )
+    );
   }
 
-  async function enter() {
-    if (entered) return;
-    entered = true;
-    try { sessionStorage.setItem("seen", "1"); } catch (_) {}
-    wipe.classList.add("in");            // 왼쪽 → 오른쪽으로 검게 덮임
-    await sleep(900);
-    intro.remove();
-    document.body.classList.remove("locked");
-    wipe.style.transformOrigin = "right"; // 같은 방향으로 걷히며 사이트 등장
-    wipe.classList.remove("in");
-    await sleep(900);
-    wipe.remove();
+  async function runLoader() {
+    const DURATION = 2800;               // 로딩 바가 차오르는 시간(ms)
+    let assetsReady = false;
+    let skip = false;
+
+    const assets = Promise.all([
+      preload([SITE.introImage, ...CHARS.map((c) => c.image)]),
+      document.fonts && document.fonts.ready
+    ]);
+    Promise.race([assets, sleep(6000)]).then(() => { assetsReady = true; });
+    loader.addEventListener("click", () => { skip = true; });   // 클릭하면 바로 넘어가요
+
+    const ease = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
+    const t0 = performance.now();
+    let p = 0;
+
+    await new Promise((resolve) => {
+      function tick(now) {
+        const t = Math.min(1, (now - t0) / DURATION);
+        const target = skip ? 1 : Math.min(ease(t), assetsReady ? 1 : 0.9);
+        p += (target - p) * (skip ? 0.3 : 0.18);
+        const done = target === 1 && p > 0.995;
+        if (done) p = 1;
+        fill.style.width = p * 100 + "%";
+        runner.style.left = p * 100 + "%";
+        pct.textContent = Math.round(p * 100) + "%";
+        done ? resolve() : requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+
+    label.textContent = "READY";
+    await sleep(450);
+    document.body.classList.add("ready");
+    app.classList.add("play");           // 판들이 착착착착
+    loader.classList.add("done");
+    await sleep(800);
+    loader.remove();
   }
 
-  // 줄 단위로 한 글자씩 출력
-  async function typeLine(text) {
-    sub.textContent = "";
-    sub.classList.add("show");
-    for (const ch of text) {
-      if (entered) return;
-      sub.textContent += ch;
-      await sleep(55);
-    }
-    await sleep(1800);                   // 다 쓰고 나서 읽을 시간
-    sub.classList.remove("show");
-    await sleep(700);
-  }
-
-  async function playIntro() {
-    const seen = (() => { try { return sessionStorage.getItem("seen"); } catch (_) { return null; } })();
-    if (seen) return finishInstantly();
-
-    intro.querySelector(".stage").replaceChildren(photo(SITE.introImage, SITE.title));
-    intro.querySelector(".stage .ph").id = "introImg";
-    intro.addEventListener("click", enter);
-
-    await sleep(300);
-    intro.classList.add("open");         // 위아래 검은 띠가 열리며 시네마 비율로
-    await sleep(2000);
-
-    for (const line of SITE.introLines) {
-      if (entered) return;
-      await typeLine(line);
-    }
-    await sleep(600);
-    enter();                             // 대사가 끝나면 자동 입장
-  }
-
-  playIntro();
+  runLoader();
 })();

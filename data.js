@@ -6,18 +6,19 @@
 // ─────────────────────────────────────────────
 window.DATA = {
   SITE: {
-    title: "ARCHIVE",          // 사이트 맨 위 큰 제목 (페어 이름을 넣어도 좋아요)
-    subtitle: "Character Prompts",
+    title: "ARCHIVE",          // 화면 맨 위 제목 (페어 이름을 넣어도 좋아요)
+    subtitle: "Select Character",
 
-    // 입장 화면 (영화 오프닝)
-    introImage: "images/intro.png",
-    // \n 으로 줄을 바꾸면 영화 자막처럼 두 줄로 나와요.
+    // 로딩 화면
+    loadingIcon: "✦",          // 로딩 바를 따라 달리는 아이콘 (이모지도 가능: 🥀 🕊️ 🗝️ ...)
+    introImage: "images/intro.png",   // 로딩 화면 배경으로 어둡게 깔려요 (없어도 돼요)
+    // 로딩 화면 아래에 나오는 대사. \n 으로 줄을 바꿔요.
     introLines: [
       "당신이 내 죄라면, 나는 기꺼이 지옥에 갈 거야.\n당신이라는 죄를 온전히 내 것으로 만들기 위해서라면."
     ]
   },
 
-  // 캐릭터가 세로로 나열되고, 클릭하면 상태창이 열려요.
+  // 캐릭터가 세로 판으로 나란히 서고, 클릭하면 상태창이 열려요.
   // info(상태 항목)와 intro(소개)는 비워도 돼요.
   CHARACTERS: [
     {

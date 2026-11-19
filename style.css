@@ -17,9 +17,10 @@ body {
   font-family: var(--sans);
   font-weight: 300;
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
-body.locked, body.modal-open { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
+button { font: inherit; }
 
 /* 이미지 자리표시 (이미지가 없을 때도 예쁘게) */
 .ph {
@@ -33,77 +34,150 @@ a { color: inherit; text-decoration: none; }
 }
 .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 
-/* ───────── 입장 화면 ───────── */
-/* --bar: 위아래 검은 띠의 두께. 사진은 화면 전체를 채우고 띠가 위아래를 가려요. */
-#intro { --bar: 12vh; position: fixed; inset: 0; z-index: 50; background: #000; cursor: pointer; }
-#intro .bar {
-  position: absolute; left: 0; right: 0; background: #000; z-index: 3;
-  height: 50vh; transition: height 1.6s cubic-bezier(.7,0,.2,1);
+/* ───────── 로딩 화면 ───────── */
+#loader {
+  position: fixed; inset: 0; z-index: 50; background: #050505; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .7s ease, visibility .7s;
 }
-#intro .bar.top { top: 0; }
-#intro .bar.bottom { bottom: 0; }
-#intro.open .bar { height: var(--bar); }
-#intro .stage { position: absolute; inset: 0; }
-#introImg { position: absolute; inset: 0; opacity: 0; transition: opacity 2s ease .8s; }
-#introImg img { object-position: center 35%; } /* 얼굴이 띠에 잘리면 이 %를 조절 */
-#intro.open #introImg { opacity: 1; }
-
-/* 자막: 사진 위, 아래 띠 바로 위에 */
-#subtitle {
-  position: absolute; left: 0; right: 0; bottom: calc(var(--bar) + 4vh); z-index: 4;
-  height: 3.1em; padding: 0 6vw; text-align: center; white-space: pre-line;
-  font-family: var(--sans); font-weight: 500; font-size: clamp(1rem, 2.5vw, 1.9rem);
-  line-height: 1.55; letter-spacing: .02em; color: #f2cf6b;
-  text-shadow: 0 0 6px #000, 0 2px 10px #000, 0 0 2px #000;
-  transition: opacity .8s; opacity: 0;
+#loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+#loader .bg {
+  position: absolute; inset: 0; background-size: cover; background-position: center 35%;
+  filter: grayscale(1) brightness(.3); opacity: .55;
 }
-#subtitle.show { opacity: 1; }
-#intro .hint {
-  position: absolute; left: 0; right: 0; bottom: calc(var(--bar) / 2 - .5em); text-align: center; z-index: 5;
-  font-size: .65rem; letter-spacing: .4em; text-transform: uppercase; color: var(--muted);
-  animation: blink 2.4s infinite;
+#loader .bg::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 30%, #050505 95%);
 }
-@keyframes blink { 50% { opacity: .2; } }
-
-/* 세로 화면(폰): 띠를 더 두껍게 해서 영화 비율 느낌 유지 */
-@media (max-aspect-ratio: 1/1) {
-  #intro { --bar: 24vh; }
-  #subtitle { height: 6.3em; padding: 0 5vw; font-size: clamp(.9rem, 3.8vw, 1.2rem); }
+#loader .center { position: relative; width: min(520px, 72vw); }
+#loader .track { position: relative; height: 2px; background: rgba(201,162,75,.18); }
+#loader .fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  background: linear-gradient(90deg, rgba(201,162,75,0), var(--gold));
+  box-shadow: 0 0 14px rgba(201,162,75,.7);
 }
-
-#wipe {
-  position: fixed; inset: 0; z-index: 60; background: #000; pointer-events: none;
-  transform: scaleX(0); transform-origin: left; transition: transform .85s cubic-bezier(.7,0,.2,1);
+#loader .runner {
+  position: absolute; left: 0; top: -22px; transform: translateX(-50%);
+  font-size: 1.5rem; line-height: 1; color: var(--gold);
+  text-shadow: 0 0 14px rgba(201,162,75,.85);
+  animation: bob .7s ease-in-out infinite alternate;
 }
-#wipe.in { transform: scaleX(1); }
-
-/* ───────── 공통 ───────── */
-#app { max-width: 880px; margin: 0 auto; padding: 56px 20px 96px; animation: fade .6s ease; }
-@keyframes fade { from { opacity: 0; transform: translateY(8px); } }
-
-.head { text-align: center; margin-bottom: 56px; }
-.head h1 {
-  font-family: var(--serif); font-weight: 500; font-size: clamp(2.2rem, 7vw, 3.4rem);
-  letter-spacing: .32em; color: var(--gold); padding-left: .32em;
+@keyframes bob { to { margin-top: -6px; } }
+#loader .meta {
+  display: flex; justify-content: space-between; margin-top: 18px;
+  font-family: var(--serif); font-size: .72rem; letter-spacing: .4em; color: var(--muted);
 }
-.head p { margin-top: 10px; font-size: .7rem; letter-spacing: .45em; text-transform: uppercase; color: var(--muted); }
-.head::after { content: ""; display: block; width: 48px; height: 1px; background: var(--gold); margin: 26px auto 0; }
+#loader .pct { color: var(--gold); letter-spacing: .15em; }
+#loader .quote {
+  position: absolute; left: 0; right: 0; bottom: 11vh; padding: 0 8vw; text-align: center;
+  white-space: pre-line; font-family: var(--serif); font-size: clamp(.9rem, 2.2vw, 1.15rem);
+  line-height: 1.9; color: var(--gold-soft); opacity: 0; animation: quoteIn 1.4s ease .5s forwards;
+}
+@keyframes quoteIn { to { opacity: .8; } }
 
-/* ───────── 캐릭터 목록 (세로) ───────── */
-.list { display: flex; flex-direction: column; gap: 18px; }
+/* ───────── 상단 제목 ───────── */
+.top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 24px 3vw 0;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  pointer-events: none; opacity: 0; transition: opacity .9s ease .2s;
+}
+body.ready .top { opacity: 1; }
+.top h1 {
+  font-family: var(--serif); font-weight: 500; font-size: clamp(1.15rem, 2.4vw, 1.7rem);
+  letter-spacing: .34em; color: var(--gold);
+}
+.top p { font-size: .62rem; letter-spacing: .42em; text-transform: uppercase; color: var(--muted); text-align: right; }
+
+/* ───────── 캐릭터 선택창 ─────────
+   세로로 긴 판이 사선으로 나란히 서요. --sk 가 사선의 기울기. */
+#app {
+  --sk: clamp(18px, 4vw, 64px);
+  position: fixed; inset: 0; display: flex; padding: 84px 3vw 5vh;
+}
 .card {
-  display: flex; align-items: stretch; background: var(--panel);
-  border: 1px solid var(--line); transition: border-color .3s, transform .3s;
+  position: relative; display: block; flex: 1 1 0; min-width: 0; background: #0f0f0f; cursor: pointer;
+  margin-left: calc(var(--sk) * -1 + 8px);
+  clip-path: polygon(var(--sk) 0, 100% 0, calc(100% - var(--sk)) 100%, 0 100%);
+  transition: flex-grow .6s cubic-bezier(.2,.8,.2,1);
+  opacity: 0; outline: none;
 }
-.card:hover { border-color: var(--gold); transform: translateY(-2px); }
-.card .ph { width: 34%; aspect-ratio: 1 / 1; flex-shrink: 0; }
-.card .info { flex: 1; padding: 24px 30px; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
-.card .no { font-family: var(--serif); font-size: .85rem; letter-spacing: .3em; color: var(--gold); }
-.card .nm { font-family: var(--serif); font-size: clamp(1.6rem, 5vw, 2.3rem); font-weight: 500; }
-.card .sb { font-size: .85rem; color: var(--muted); }
-.card .arrow { margin-top: 10px; font-size: .65rem; letter-spacing: .3em; color: var(--gold); opacity: .45; transition: opacity .3s; }
-.card:hover .arrow { opacity: 1; }
-.empty { text-align: center; color: var(--muted); padding: 60px 0; font-size: .85rem; }
+.card:first-child { margin-left: 0; }
+
+.card .ph { position: absolute; inset: 0; z-index: 0; background: linear-gradient(160deg, #1c170a, #0b0b0b 55%, #171209); }
+.card .ph::after { font-size: clamp(6rem, 16vw, 14rem); opacity: .14; }
+.card .ph img {
+  object-position: center top; transform: scale(1.08);
+  filter: grayscale(1) brightness(.5) contrast(1.05);
+  transition: filter .6s ease, transform .9s cubic-bezier(.2,.8,.2,1);
+}
+.card .shade {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background:
+    linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,0) 55%),
+    linear-gradient(to bottom, rgba(0,0,0,.5), rgba(0,0,0,0) 22%);
+}
+.card .no {
+  position: absolute; z-index: 2; top: 18px; left: calc(var(--sk) + 16px);
+  font-family: var(--serif); font-size: .9rem; letter-spacing: .3em; color: var(--gold);
+}
+.card .label {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
+  padding: 0 calc(var(--sk) + 14px) 5vh calc(var(--sk) * .4 + 20px);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.card .nm {
+  font-family: var(--serif); font-weight: 500; font-size: clamp(1.8rem, 3.6vw, 3.2rem); line-height: 1.05;
+  color: #d9d3c3; overflow-wrap: anywhere; transition: color .3s, transform .5s cubic-bezier(.2,.8,.2,1);
+}
+.card .sb { font-size: .8rem; color: var(--muted); line-height: 1.6; }
+.card .go {
+  margin-top: 6px; font-size: .62rem; letter-spacing: .35em; color: var(--gold);
+  opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s;
+}
+.card::after {                       /* 아래쪽 금빛 줄 */
+  content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold);
+  transform: scaleX(0); transform-origin: left; transition: transform .55s cubic-bezier(.2,.8,.2,1);
+}
+.card::before {                      /* 착! 하고 떨어질 때 번쩍이는 효과 */
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: var(--gold); opacity: 0;
+}
+
+/* 마우스를 올리면: 색이 돌아오고, 그 칸이 넓게 열려요 */
+@media (hover: hover) and (min-width: 641px) {
+  .card:hover, .card:focus-visible { flex-grow: 2.3; }
+  #app:has(.card:hover) .card:not(:hover) .ph img { filter: grayscale(1) brightness(.3); }
+}
+@media (hover: hover) {
+  .card:hover .ph img, .card:focus-visible .ph img { filter: none; transform: scale(1); }
+  .card:hover .nm, .card:focus-visible .nm { color: var(--gold-soft); transform: translateX(6px); }
+  .card:hover .go, .card:focus-visible .go { opacity: 1; transform: none; }
+  .card:hover::after, .card:focus-visible::after { transform: scaleX(1); }
+}
+@media (hover: none) {               /* 터치 화면은 처음부터 살짝 색을 보여줘요 */
+  .card .ph img { filter: grayscale(.3) brightness(.8); }
+  .card .go { opacity: .85; transform: none; }
+}
+
+/* 등장: 위/아래에서 번갈아 착착착착 */
+#app.play .card { animation: slamTop .62s cubic-bezier(.17,.9,.25,1) both; animation-delay: calc(var(--i) * .12s + .3s); }
+#app.play .card:nth-child(even) { animation-name: slamBottom; }
+#app.play .card::before { animation: flash .7s ease-out forwards; animation-delay: calc(var(--i) * .12s + .3s + .34s); }
+@keyframes slamTop {
+  0%   { opacity: 0; transform: translateY(-105%); }
+  12%  { opacity: 1; }
+  72%  { transform: translateY(1.5%); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes slamBottom {
+  0%   { opacity: 0; transform: translateY(105%); }
+  12%  { opacity: 1; }
+  72%  { transform: translateY(-1.5%); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes flash { 0% { opacity: .5; } 100% { opacity: 0; } }
+
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .85rem; }
 
 /* ───────── 캐릭터 상태창 ───────── */
 .panel {
@@ -126,7 +200,10 @@ a { color: inherit; text-decoration: none; }
 }
 .close:hover { color: var(--gold); opacity: 1; }
 .content { display: grid; grid-template-columns: 42% 1fr; }
-.content .pic { min-height: 460px; }
+.content .pic {
+  min-height: 460px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%);   /* 선택창과 같은 사선 */
+}
 .side { padding: 44px 38px 38px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .side .tag { font-family: var(--serif); font-size: .7rem; letter-spacing: .45em; color: var(--gold); }
 .side .nm { font-family: var(--serif); font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 500; line-height: 1.1; }
@@ -138,7 +215,7 @@ a { color: inherit; text-decoration: none; }
 .side .intro { font-size: .88rem; line-height: 1.9; color: #cfc9ba; white-space: pre-wrap; }
 .copybtn {
   margin-top: auto; padding: 14px; background: transparent; border: 1px solid var(--gold);
-  color: var(--gold); font: inherit; font-size: .78rem; letter-spacing: .3em; cursor: pointer; transition: .25s;
+  color: var(--gold); font-size: .78rem; letter-spacing: .3em; cursor: pointer; transition: .25s;
 }
 .copybtn:hover, .copybtn.done { background: var(--gold); color: #0a0a0a; }
 
@@ -150,12 +227,23 @@ a { color: inherit; text-decoration: none; }
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ───────── 폰 화면: 판을 옆으로 밀어서 넘겨요 ───────── */
 @media (max-width: 640px) {
-  #app { padding-top: 40px; }
-  .card { flex-direction: column; }
-  .card .ph { width: 100%; aspect-ratio: 4 / 3; }
-  .card .info { padding: 20px 22px 24px; }
+  .top { padding: 18px 5vw 0; }
+  #app {
+    padding: 70px 0 3vh 4vw; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  #app::-webkit-scrollbar { display: none; }
+  .card { flex: 1 0 46vw; scroll-snap-align: center; }
+  .card .nm { font-size: 1.7rem; }
   .content { grid-template-columns: 1fr; }
-  .content .pic { min-height: 0; aspect-ratio: 4 / 5; }
+  .content .pic { min-height: 0; aspect-ratio: 4 / 5; clip-path: none; }
   .side { padding: 26px 24px 28px; }
+}
+
+/* 움직임을 줄이는 설정이면 애니메이션 없이 바로 보여줘요 */
+@media (prefers-reduced-motion: reduce) {
+  .card { opacity: 1; }
+  #app.play .card, #app.play .card::before { animation: none; }
 }
