@@ -13,7 +13,6 @@
 
   <!-- 로딩 화면 -->
   <div id="loader">
-    <div class="bg"></div>
     <div class="center">
       <div class="track">
         <div class="fill"></div>
@@ -21,18 +20,34 @@
       </div>
       <div class="meta"><span class="label">LOADING</span><span class="pct">0%</span></div>
     </div>
-    <p class="quote"></p>
   </div>
 
-  <!-- 상단 제목 -->
-  <header class="top">
-    <h1 id="siteTitle"></h1>
-    <p id="siteSub"></p>
-  </header>
+  <!-- 오른쪽 위 작은 글자 (data.js의 subtitle, 비우면 사라져요) -->
+  <header class="top"><p id="siteSub"></p></header>
 
   <!-- 캐릭터 선택창 -->
   <main id="app"></main>
-  <div id="toast">복사됐어요</div>
+
+  <!-- 캐릭터 화면: 왼쪽은 전신 이미지 자리, 오른쪽은 프롬프트 -->
+  <section id="stage">
+    <button type="button" class="back" aria-label="돌아가기">← BACK</button>
+    <div class="figure"></div>
+    <aside class="sheet">
+      <h2 class="nm"></h2>
+      <div class="field" data-k="appearance"><div class="lab">외형</div><div class="box"></div></div>
+      <div class="field" data-k="outfit"><div class="lab">의상</div><div class="box"></div></div>
+      <div class="btns">
+        <button type="button" data-k="appearance">외형 복사</button>
+        <button type="button" data-k="outfit">의상 복사</button>
+        <button type="button" data-k="all" class="main">통합 복사</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 화면 전환 연출 -->
+  <div id="fx"><div class="gold"></div><div class="blk"></div><div class="flash"></div></div>
+
+  <div id="toast"></div>
 
   <script src="data.js"></script>
   <script src="app.js"></script>

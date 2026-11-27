@@ -1,12 +1,15 @@
 (() => {
   const { SITE, CHARACTERS: CHARS } = window.DATA;
-  const app = document.getElementById("app");
-  const toast = document.getElementById("toast");
+  const $ = (id) => document.getElementById(id);
+  const app = $("app");
+  const toast = $("toast");
+  const stage = $("stage");
+  const fx = $("fx");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  document.title = SITE.title;
-  document.getElementById("siteTitle").textContent = SITE.title;
-  document.getElementById("siteSub").textContent = SITE.subtitle || "";
+  document.title = SITE.title || "";
+  $("siteSub").textContent = SITE.subtitle || "";
 
   /* ───────── 작은 도우미 ───────── */
   function el(tag, cls, text) {
@@ -38,7 +41,7 @@
     toastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
   }
 
-  async function copy(text, name) {
+  async function copy(text, msg) {
     try {
       await navigator.clipboard.writeText(text);
     } catch (_) {
@@ -51,25 +54,27 @@
       document.execCommand("copy");
       ta.remove();
     }
-    showToast(`${name} 프롬프트를 복사했어요`);
+    showToast(msg);
   }
 
   /* ───────── 캐릭터 선택창 ───────── */
-  let viaClick = false; // 카드를 눌러서 연 상태인지 (닫을 때 뒤로가기로 처리)
-
   function renderSelect() {
     app.replaceChildren();
     CHARS.forEach((c, i) => {
       const a = el("a", "card");
       a.style.setProperty("--i", i);
       a.href = `#/${encodeURIComponent(c.id)}`;
-      a.addEventListener("click", () => { viaClick = true; });
+      a.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        impact(() => {
+          history.pushState({ v: 1 }, "", a.getAttribute("href"));
+          showScreen(c);
+        });
+      });
 
       const label = el("div", "label");
-      label.append(el("span", "nm", c.name));
-      if (c.subtitle) label.appendChild(el("span", "sb", c.subtitle));
-      label.appendChild(el("span", "go", "STATUS →"));
-
+      label.appendChild(el("span", "nm", c.name));
       a.append(
         photo(c.image, c.name),
         el("div", "shade"),
@@ -81,99 +86,160 @@
     if (!CHARS.length) app.appendChild(el("div", "empty", "아직 등록된 캐릭터가 없어요."));
   }
 
-  /* ───────── 상태창 ───────── */
-  const panel = el("div", "panel");
-  const dialog = el("div", "dialog");
-  const closeBtn = el("button", "close", "×");
-  closeBtn.type = "button";
-  closeBtn.setAttribute("aria-label", "닫기");
-  const content = el("div", "content");
-  dialog.append(closeBtn, content);
-  panel.appendChild(dialog);
-  document.body.appendChild(panel);
-
-  function closeFromUI() {
-    if (viaClick) {
-      viaClick = false;
-      history.back();                    // 열 때 쌓인 기록을 되돌려요
-    } else {
-      history.replaceState(null, "", location.pathname + location.search);
-      route();
-    }
+  function replaySelect() {              // 돌아왔을 때 판들이 다시 착착착착
+    app.classList.remove("play");
+    void app.offsetWidth;
+    app.classList.add("play");
   }
-  closeBtn.addEventListener("click", closeFromUI);
-  panel.addEventListener("click", (e) => { if (e.target === panel) closeFromUI(); });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && panel.classList.contains("open")) closeFromUI();
-  });
 
-  function fillPanel(c) {
-    const pic = photo(c.image, c.name);
-    pic.classList.add("pic");
+  /* ───────── 캐릭터 화면 ───────── */
+  const figure = stage.querySelector(".figure");
+  const nameEl = stage.querySelector(".sheet .nm");
+  const boxes = {
+    appearance: stage.querySelector('.field[data-k="appearance"] .box'),
+    outfit: stage.querySelector('.field[data-k="outfit"] .box')
+  };
+  const LABEL = { appearance: "외형", outfit: "의상", all: "통합" };
+  let cur = null;
 
-    const side = el("div", "side");
-    side.append(el("div", "tag", "STATUS"), el("h2", "nm", c.name));
-    if (c.subtitle) side.appendChild(el("p", "sb", c.subtitle));
+  function textOf(c, k) {
+    if (k === "all") return [c.appearance, c.outfit].filter(Boolean).join("\n\n");
+    return c[k] || "";
+  }
 
-    if (c.info && c.info.length) {
-      const dl = el("dl", "stats");
-      c.info.forEach(([k, v]) => {
-        const row = el("div", "row");
-        row.append(el("dt", null, k), el("dd", null, v));
-        dl.appendChild(row);
-      });
-      side.appendChild(dl);
+  function fillStage(c) {
+    cur = c;
+    nameEl.textContent = c.name;
+    figure.replaceChildren();            // 전신 이미지 (투명 PNG, 프레임 없음)
+    if (c.figure) {
+      const img = new Image();
+      img.alt = c.name;
+      img.onerror = () => img.remove();
+      img.src = c.figure;
+      figure.appendChild(img);
     }
-    if (c.intro) side.appendChild(el("p", "intro", c.intro));
+    ["appearance", "outfit"].forEach((k) => {
+      const t = c[k] || "";
+      boxes[k].textContent = t || "—";
+      boxes[k].classList.toggle("empty", !t);
+      boxes[k].scrollTop = 0;
+    });
+  }
 
-    const btn = el("button", "copybtn", "프롬프트 복사");
-    btn.type = "button";
+  stage.querySelectorAll(".btns button").forEach((btn) => {
+    const original = btn.textContent;
     let t;
     btn.addEventListener("click", async () => {
-      await copy(c.prompt, c.name);
+      if (!cur) return;
+      const k = btn.dataset.k;
+      const text = textOf(cur, k);
+      if (!text) return showToast(`${LABEL[k]} 프롬프트가 비어 있어요`);
+      await copy(text, `${cur.name} ${LABEL[k]} 프롬프트를 복사했어요`);
       btn.textContent = "복사됨 ✓";
       btn.classList.add("done");
       clearTimeout(t);
       t = setTimeout(() => {
-        btn.textContent = "프롬프트 복사";
+        btn.textContent = original;
         btn.classList.remove("done");
-      }, 1600);
+      }, 1500);
     });
-    side.appendChild(btn);
+  });
 
-    content.replaceChildren(pic, side);
+  function showScreen(c) {
+    if (c) {
+      fillStage(c);
+      stage.scrollTop = 0;
+      stage.classList.add("open");
+    } else {
+      cur = null;
+      stage.classList.remove("open");
+      replaySelect();
+    }
+    app.inert = !!c;
   }
 
-  function openPanel(c) {
-    fillPanel(c);
-    dialog.scrollTop = 0;
-    panel.classList.add("open");
-  }
-  function hidePanel() {
-    panel.classList.remove("open");
+  /* ───────── 화면 전환 임팩트 ─────────
+     흔들림 → 금빛 사선 띠가 쓸고 지나가며 덮음 → 번쩍 → 걷히면서 새 화면 등장 */
+  const gold = fx.querySelector(".gold");
+  const blk = fx.querySelector(".blk");
+  const flash = fx.querySelector(".flash");
+  let busy = false;
+
+  async function impact(swap) {
+    if (busy) return;
+    if (REDUCE) return swap();
+    busy = true;
+    fx.classList.add("on");
+    try {
+      const E = "cubic-bezier(.65,0,.25,1)";
+      const cover = [{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }];
+      const out = [{ transform: "translateX(0)" }, { transform: "translateX(100%)" }];
+
+      app.animate(
+        [
+          { transform: "translate(0,0)" }, { transform: "translate(-8px,3px)" },
+          { transform: "translate(7px,-4px)" }, { transform: "translate(-4px,2px)" },
+          { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }
+        ],
+        { duration: 260, easing: "ease-out" }
+      );
+      gold.animate(cover, { duration: 340, easing: E, fill: "forwards" });
+      await blk.animate(cover, { duration: 340, delay: 60, easing: E, fill: "forwards" }).finished;
+
+      swap();                            // 완전히 덮인 순간에 화면을 바꿔요
+      flash.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 420, easing: "ease-out" });
+      await sleep(120);
+
+      blk.animate(out, { duration: 420, easing: E, fill: "forwards" });
+      await gold.animate(out, { duration: 420, delay: 80, easing: E, fill: "forwards" }).finished;
+    } finally {
+      [gold, blk].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
+      fx.classList.remove("on");
+      busy = false;
+    }
   }
 
-  function route() {
+  /* ───────── 주소/뒤로가기 ───────── */
+  function currentFromHash() {
     const m = location.hash.match(/^#\/(.+)$/);
-    const c = m && CHARS.find((x) => x.id === decodeURIComponent(m[1]));
-    c ? openPanel(c) : hidePanel();
+    return m ? CHARS.find((x) => x.id === decodeURIComponent(m[1])) || null : null;
   }
 
-  window.addEventListener("hashchange", route);
+  function goBack() {
+    if (history.state && history.state.v) {
+      history.back();                    // popstate에서 임팩트와 함께 처리돼요
+    } else {                             // 주소로 바로 들어온 경우
+      impact(() => {
+        history.replaceState(null, "", location.pathname + location.search);
+        showScreen(null);
+      });
+    }
+  }
+
+  window.addEventListener("popstate", () => {
+    const c = currentFromHash();
+    busy ? showScreen(c) : impact(() => showScreen(c));
+  });
+  stage.querySelector(".back").addEventListener("click", goBack);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && stage.classList.contains("open") && !busy) goBack();
+  });
+
   renderSelect();
-  route();
+  // 판 이름 글자 크기를 가장 긴 이름에 맞춰요 (긴 이름도 안 잘리게)
+  app.style.setProperty("--n", Math.max(4, ...CHARS.map((c) => (c.name || "").length)));
+  const first = currentFromHash();
+  if (first) showScreen(first);          // 캐릭터 주소로 바로 들어온 경우
 
   /* ───────── 로딩 화면 ─────────
      로딩 바가 주우욱 차오르고, 100%가 되면 판들이 착착착착 서요. */
-  const loader = document.getElementById("loader");
+  const loader = $("loader");
   const fill = loader.querySelector(".fill");
   const runner = loader.querySelector(".runner");
   const pct = loader.querySelector(".pct");
   const label = loader.querySelector(".label");
 
   runner.textContent = SITE.loadingIcon || "✦";
-  loader.querySelector(".quote").textContent = (SITE.introLines || []).join("\n");
-  if (SITE.introImage) loader.querySelector(".bg").style.backgroundImage = `url("${SITE.introImage}")`;
 
   function preload(srcs) {
     return Promise.all(
@@ -189,7 +255,7 @@
     let skip = false;
 
     const assets = Promise.all([
-      preload([SITE.introImage, ...CHARS.map((c) => c.image)]),
+      preload(CHARS.map((c) => c.image)),
       document.fonts && document.fonts.ready
     ]);
     Promise.race([assets, sleep(6000)]).then(() => { assetsReady = true; });
